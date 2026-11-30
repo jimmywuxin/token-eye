@@ -43,6 +43,39 @@ EXIT_WAITING = 3
 # 设备码有效期（CLI 返回 300 秒）；留 10 秒余量给网络
 POLL_TIMEOUT = 300
 
+# 授权页/新设备码冷却：waiting 态每 2 分钟会再跑一次本脚本，pending 过期后
+# 旧实现每次都 init 新会话 + 开浏览器，周末挂机能堆出几十个标签/窗口
+# （2026-11-30 实报）。与 Linux 托盘的 LOGIN_OPEN_COOLDOWN 同量级（6 小时），
+# --force（菜单「🔑 重新登录」）绕过。
+LOGIN_OPEN_FLAG = os.path.join(CACHE_DIR, "qwen-login-opened.flag")
+
+
+def login_open_cooldown():
+    try:
+        return max(60, int(os.environ.get("TOKEN_EYE_QWEN_LOGIN_COOLDOWN", "21600")))
+    except ValueError:
+        return 21600
+
+
+def login_open_remaining(now):
+    """距下次允许自动打开授权页还有多少秒（0 = 可开）。"""
+    try:
+        with open(LOGIN_OPEN_FLAG) as f:
+            last = int(f.read().strip() or 0)
+    except Exception:
+        return 0
+    return max(0, last + login_open_cooldown() - now)
+
+
+def mark_login_opened():
+    """无论浏览器是否真的打开都记一次，避免反复失败时每轮都弹/通知。"""
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(LOGIN_OPEN_FLAG, "w") as f:
+            f.write(str(int(time.time())))
+    except Exception:
+        pass
+
 
 def log(msg):
     """追加到 cache 目录下的日志（后台轮询进程看不到终端）。"""
@@ -295,16 +328,30 @@ def main(argv):
     # 2. 复用未过期的待授权会话（用户可能在别的窗口关掉了授权页）
     pending = load_pending()
     now = int(time.time())
+    remaining = 0 if force else login_open_remaining(now)
     if pending and not force and pending.get("expires_at", 0) > now + 15:
         if not poller_alive(pending.get("poller_pid") or 0):
             pending["poller_pid"] = spawn_poller(cli, max(120, int(pending["expires_at"] - now)))
             save_pending(pending)
         if pending.get("url"):
-            if open_url(pending["url"]):
+            if remaining:
+                print(f"等待浏览器授权（授权页冷却中，约 {remaining // 60} 分钟后可再次自动打开；"
+                      "点菜单「🔑 重新登录」可立即重试）")
+                return EXIT_WAITING
+            opened = open_url(pending["url"])
+            mark_login_opened()
+            if opened:
                 print("等待浏览器授权（已打开授权页，确认后自动恢复）")
             else:
                 print(f"等待浏览器授权。未能自动打开，请手动打开：{pending['url']}")
             return EXIT_WAITING
+
+    # 冷却期内不再 init 新会话：旧设备码已失效，开出来也是一个点不动的页面，
+    # 却会每几分钟堆一个窗口（2026-11-30 周一回单位机实报）。
+    if remaining:
+        print(f"登录授权冷却中（约 {remaining // 60} 分钟），未重复发起授权页；"
+              "点菜单「🔑 重新登录」可立即重试")
+        return EXIT_WAITING
 
     # 3. 发起新授权会话
     code, out, err = run_cli(cli, ["login", "--init-only", "--format", "json"], timeout=15)
@@ -327,7 +374,9 @@ def main(argv):
     save_pending({"url": url, "expires_at": now + expires_in,
                   "created_at": now,
                   "poller_pid": spawn_poller(cli, expires_in)})
-    if open_url(url):
+    opened = open_url(url)
+    mark_login_opened()
+    if opened:
         notify("千问登录已过期，已在浏览器打开授权页，确认后自动恢复")
         print("等待浏览器授权（已打开授权页，确认后自动恢复）")
     else:

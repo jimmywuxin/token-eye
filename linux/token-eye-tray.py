@@ -13,6 +13,7 @@ Token Eye — Linux (UKUI/麒麟) AppIndicator 常驻托盘
   python3 token-eye-tray.py --once     # 拉取一次并打印结构化结果（排障用）
   python3 token-eye-tray.py --check    # 自检：key/网络/配置
 """
+import fcntl
 import json
 import os
 import shutil
@@ -154,6 +155,13 @@ _unlock_in_progress = False
 
 # B4：刷新重入锁——30 秒定时器无条件触发，若某轮卡住，线程会逐轮堆积
 _refresh_lock = threading.Lock()
+
+# 跨进程单实例锁：手动再起一个托盘会与 systemd 拉起的实例共用 APP_ID，
+# 两者各自 set_menu，菜单看起来「狂闪」（2026-11-30 实报）。
+_instance_lock_fd = None
+
+# 菜单签名：数据没变就别 destroy/rebuild 菜单，避免展开菜单时被定时刷新打断。
+_last_menu_sig = None
 
 
 def linux_get_key(service):
@@ -531,6 +539,54 @@ def summary_text(results):
     return " 👁 " + " | ".join(parts) if parts else "👁"
 
 
+def menu_signature(results):
+    """菜单可见内容的指纹：只在数据真变了才重建菜单。"""
+    parts = []
+    for r in results or []:
+        if not r:
+            continue
+        parts.append(repr((r.get("id"), r.get("status"), r.get("menu_bar"),
+                           tuple(r.get("lines") or []), tuple(r.get("colors") or []),
+                           r.get("console_url"))))
+    parts.append(repr(_last_keyring_state))
+    parts.append(repr(bool(_version_info.get("latest"))))
+    return "|".join(parts)
+
+
+def acquire_instance_lock():
+    """flock 单实例：进程退出自动释放，systemd Restart 不会留下死锁。"""
+    global _instance_lock_fd
+    fd = None
+    try:
+        os.makedirs(CACHE_ROOT, exist_ok=True)
+        fd = os.open(os.path.join(CACHE_ROOT, "token-eye-tray.lock"),
+                     os.O_CREAT | os.O_RDWR, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _instance_lock_fd = fd
+        return True
+    except OSError:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        return False
+
+
+def release_instance_lock():
+    """供单测与主动退出使用；正常托盘进程无需调用。"""
+    global _instance_lock_fd
+    if _instance_lock_fd is None:
+        return
+    try:
+        fcntl.flock(_instance_lock_fd, fcntl.LOCK_UN)
+    finally:
+        try:
+            os.close(_instance_lock_fd)
+        finally:
+            _instance_lock_fd = None
+
+
 # ---------------------------------------------------------------------------
 # GTK / AppIndicator 托盘
 # ---------------------------------------------------------------------------
@@ -721,13 +777,18 @@ def refresh_once():
             _refresh_lock.release()
 
     def _apply(results, config, colors):
-        global _indicator, _menu
+        global _indicator, _menu, _last_menu_sig
         if _indicator is None:
             return False
         worst = worst_status(results)
         _indicator.set_icon(icon_for_worst(worst))
         if SHOW_LABEL:
             _indicator.set_label(summary_text(results), "👁")
+        sig = menu_signature(results)
+        # 余额没变就别重建菜单： destroy + set_menu 会让正在展开的菜单闪一下。
+        if sig == _last_menu_sig and _menu is not None:
+            return False
+        _last_menu_sig = sig
         if _menu is not None:
             _menu.destroy()
         _menu = rebuild_menu(results, config, colors, None)
@@ -735,9 +796,10 @@ def refresh_once():
         return False
 
     def _apply_error(err):
-        global _indicator, _menu
+        global _indicator, _menu, _last_menu_sig
         if _indicator is None:
             return False
+        _last_menu_sig = None
         _indicator.set_icon("token-eye-err")
         if _menu is not None:
             _menu.destroy()
@@ -851,6 +913,12 @@ _menu = None
 
 
 def main_tray():
+    if not acquire_instance_lock():
+        # 以 0 退出：systemd Restart=on-failure 下用 1 会每 5 秒重拉一次，
+        # 与已经存在的实例抢同一 APP_ID（StartLimitIntervalSec=0 不限流）。
+        print("Token Eye 托盘已在运行；重复启动会让同一图标的菜单闪烁，已退出。",
+              file=sys.stderr)
+        return 0
     _init_gtk()
     global _indicator, _menu
     from gi.repository import Gtk, GLib

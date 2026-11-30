@@ -19,6 +19,7 @@ fetch_api）并可能污染 sys.modules["secretstorage"]——每个测试结束
 import importlib.util
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -227,6 +228,23 @@ class TestEnsureKeyringUnlocked(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("超时", msg)
         self.assertLess(elapsed, 3.0, "超时必须生效，不能被嵌套主循环挂死")
+
+
+class TestTrayInstanceLock(unittest.TestCase):
+    """手动重复启动托盘 → 同一 APP_ID 两个实例轮流 set_menu，菜单狂闪。"""
+
+    def test_flock_blocks_second_tray(self):
+        mod, restore = _install_fake_secretstorage(_FakeCollection(locked=False))
+        self.addCleanup(restore)
+        tmp = tempfile.mkdtemp(prefix="te-tray-lock-")
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+
+        with patch.object(mod, "CACHE_ROOT", tmp):
+            self.assertTrue(mod.acquire_instance_lock())
+            self.assertFalse(mod.acquire_instance_lock())
+            mod.release_instance_lock()
+            self.assertTrue(mod.acquire_instance_lock())
+            mod.release_instance_lock()
 
 
 class TestRefreshReentryLock(unittest.TestCase):

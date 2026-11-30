@@ -170,6 +170,45 @@ class TestExitCodeContract(QwenLoginTestBase):
         self.assertIn("请手动打开", r.stdout)
         self.assertNotIn("已打开授权页，确认后自动恢复", r.stdout)
 
+    def test_6_cooldown_stops_reinit_and_force_bypasses(self):
+        """周一挂机回归：pending 过期后不能每 2 分钟重新 init + 开授权页；
+        冷却内只回 waiting 提示，菜单「🔑 重新登录」(--force) 可绕过。"""
+        env = {"TOKEN_EYE_QWEN_LOGIN_COOLDOWN": "3600"}
+        first = self.run_script(**env)
+        self.assertEqual(first.returncode, 3, first.stdout + first.stderr)
+        d = _script_cache_dir(self.tmp)
+        pending_file = os.path.join(d, "qwen-login-pending.json")
+        with open(pending_file) as f:
+            pid = json.load(f).get("poller_pid") or 0
+        if pid:  # 收掉后台 poller，避免它清 pending 干扰断言
+            import signal
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        os.unlink(pending_file)  # 模拟授权超时、pending 被清掉
+
+        def init_count():
+            return sum("--init-only" in ln for ln in self.invocations())
+
+        before = init_count()
+        second = self.run_script(**env)
+        self.assertEqual(second.returncode, 3, second.stdout + second.stderr)
+        self.assertIn("冷却", second.stdout)
+        self.assertEqual(init_count(), before, "冷却内不得再 init 新设备码")
+
+        forced = self.run_script("--force", **env)
+        self.assertEqual(forced.returncode, 3, forced.stdout + forced.stderr)
+        self.assertGreater(init_count(), before, "--force 应绕过冷却")
+        with open(pending_file) as f:
+            pid = json.load(f).get("poller_pid") or 0
+        if pid:
+            import signal
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
 
 class TestFindCli(unittest.TestCase):
     """find_cli 单测：显式 QIANWEN_CLI 优先且无效即失败；候选按序命中。"""
