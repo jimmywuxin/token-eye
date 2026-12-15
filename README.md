@@ -20,7 +20,7 @@
 |------|---------|--------|--------|
 | MiniMax | M2.7/M3 92% · 周窗 100% · 🔥x2.0 加成中 | `/v1/token_plan/remains` | platform.minimaxi.com |
 | DeepSeek | 余额 ¥13.5 | `/user/balance` | platform.deepseek.com/usage |
-| MiMo | 余额 ¥5.0（Cookie 鉴权） | `/api/v1/balance` | platform.xiaomimimo.com |
+| MiMo | 余额 ¥5.0（Cookie 鉴权） | `/api/v1/balance` | mimo.mi.com |
 | 智谱 GLM | 余额 ¥x.xx（含 `api.envelope` 业务码校验） | `/api/biz/account/query-customer-account-report` | bigmodel.cn/console/overview |
 | 千问 | 余额 ¥x.xx（qianwen CLI） | `qianwen billing balance summary --format json` | platform.qianwenai.com/home |
 
@@ -499,7 +499,7 @@ provider 配置 `consoleUrl`，详情菜单末尾出现「→ 打开 X 控制台
 ```json
 {
   "api": {
-    "url": "https://platform.xiaomimimo.com/api/v1/balance",
+    "url": "https://mimo.mi.com/api/v1/balance",
     "authHeader": "Cookie",
     "authPrefix": "",
     "headers": {
@@ -527,7 +527,7 @@ provider 配置 `consoleUrl`，详情菜单末尾出现「→ 打开 X 控制台
 /usr/bin/python3 scripts/refresh-mimo-cookie.py
 ```
 
-脚本会从浏览器 Cookie 数据库提取并解密 4 个 Cookie（api-platform_ph / serviceToken / slh / userId），拼好更新到 Keychain `MIMO_PLATFORM_TOKEN`，并自动验证；鉴权错误时 Token Eye 也会自动触发该刷新（401 自愈）。
+脚本会从浏览器 Cookie 数据库提取并解密 4 个 Cookie（mimo-mi-st_ph / mimo-mi-st_serviceToken / mimo-mi-st_slh / userId），拼好更新到 Keychain `MIMO_PLATFORM_TOKEN`，并自动验证；鉴权错误时 Token Eye 也会自动触发该刷新（401 自愈）。
 
 ### plan_usage 状态判定（已用% 口径）
 

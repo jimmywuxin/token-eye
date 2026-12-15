@@ -107,9 +107,9 @@
       "keychainService": "MIMO_PLATFORM_TOKEN",
       "refreshParam": "refresh-mimo-cookie",
       "refreshInterval": 21600,
-      "consoleUrl": "https://platform.xiaomimimo.com/console/balance?userId=8012371",
+      "consoleUrl": "https://mimo.mi.com/console/balance?userId=8012371",
       "api": {
-        "url": "https://platform.xiaomimimo.com/api/v1/balance",
+        "url": "https://mimo.mi.com/api/v1/balance",
         "method": "GET",
         "authHeader": "Cookie",
         "authPrefix": "",

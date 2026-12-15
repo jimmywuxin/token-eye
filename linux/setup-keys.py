@@ -6,7 +6,7 @@ Token Eye — Linux 密钥管理（gnome-keyring / secretstorage）
   - DeepSeek   → DEEPSEEK_API_KEY      (Bearer key，platform.deepseek.com → API Keys)
   - MiniMax    → MINIMAX_CN_API_KEY    (Bearer key，platform.minimaxi.com → 开发设置)
   - 智谱 GLM   → GLM_API_KEY           (裸 key 无 Bearer，bigmodel.cn → API Keys)
-  - MiMo       → MIMO_PLATFORM_TOKEN   (完整 Cookie 串，先登录 platform.xiaomimimo.com
+  - MiMo       → MIMO_PLATFORM_TOKEN   (完整 Cookie 串，先登录 mimo.mi.com
                                         再运行 scripts/refresh-mimo-cookie.py 自动提取)
 
 用法：

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.6] - 2026-12-16
+
+> MiMo 平台域名迁移导致余额断显的急救修复：`platform.xiaomimimo.com` 迁到 `mimo.mi.com`，Cookie 改名、API 路径失效。修复类，升 patch。
+
+### 修复（MiMo 断显）
+- **余额接口 404/302 断显**：平台迁域后旧 `platform.xiaomimimo.com/api/v1/balance` 已不可用（返回 404 或 302 登录页 → 解析失败缓存 `error: parse`）。`providers.json` 的 `api.url` / `consoleUrl`、菜单「打开 MiMo 平台重新登录」链接统一切到 `mimo.mi.com`
+- **Cookie 刷新永远失败**：新平台 Cookie 名由 `api-platform_*` 改为 `mimo-mi-st_ph` / `mimo-mi-st_serviceToken` / `mimo-mi-st_slh`，且 `userId` 挂在 `.mi.com` 域下（只按 `xiaomimimo` 查库一行都取不到，且不报错，表现为「均无效」）。`scripts/refresh-mimo-cookie.py` 与 `linux/scripts/refresh-mimo-cookie.py` 的 `HOST_FILTER` / `REQUIRED` / `COOKIE_QUERY` / `BALANCE_URL` 同步更新（查询放宽到 `%mimo.mi.com%` + `.mi.com`，并优先取 `mimo.mi.com` 主域 Cookie）
+- 同步 README、`linux/README.md`、`linux/setup-keys.py` 文档引用
+
 ## [0.24.5] - 2026-11-30
 
 > 单位机（麒麟 ARM）周一实报的两个回归：千问授权页在 waiting 态反复弹出、余额菜单狂闪。修复类，升 patch。

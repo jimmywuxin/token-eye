@@ -3,15 +3,15 @@
 Token Eye — MiMo Cookie 刷新工具（多浏览器支持）
 
 从 Edge / Chrome / Brave / Arc 任一已登录的浏览器 Cookie 数据库提取 MiMo
-platform 的 4 个 Cookie（api-platform_ph / api-platform_serviceToken /
-api-platform_slh / userId），解密后拼成完整 Cookie 串，更新到 Keychain
+平台（mimo.mi.com）的 4 个 Cookie（mimo-mi-st_ph / mimo-mi-st_serviceToken /
+mimo-mi-st_slh / userId），解密后拼成完整 Cookie 串，更新到 Keychain
 （MIMO_PLATFORM_TOKEN），并调 balance API 验证。
 
 用法:
   /usr/bin/python3 scripts/refresh-mimo-cookie.py
 
 前置条件:
-  - 任一受支持浏览器（Edge/Chrome/Brave/Arc）中已登录 platform.xiaomimimo.com
+  - 任一受支持浏览器（Edge/Chrome/Brave/Arc）中已登录 mimo.mi.com
   - 系统 Python 3（/usr/bin/python3）自带 cryptography 库
 
 说明:
@@ -49,8 +49,10 @@ def fail(msg):
     """
     print(msg)
     sys.exit(1)
-HOST_FILTER = "%xiaomimimo%"
-REQUIRED = ["api-platform_ph", "api-platform_serviceToken", "api-platform_slh", "userId"]
+# 2026-12-16 平台由 platform.xiaomimimo.com 迁到 mimo.mi.com：Cookie 改名 mimo-mi-st_*，
+# userId 挂在 .mi.com 域下（路径变了，只按 xiaomimimo 查会一行都取不到）。
+HOST_FILTER = "%mimo.mi.com%"
+REQUIRED = ["mimo-mi-st_ph", "mimo-mi-st_serviceToken", "mimo-mi-st_slh", "userId"]
 # 拷贝主库时要一起带的伴生文件：浏览器运行中时最新写入常在 -wal/-shm/-journal 里
 COOKIE_SUFFIXES = ("", "-wal", "-shm", "-journal")
 
@@ -114,7 +116,9 @@ def copy_cookie_db(db_path):
     return tmp
 
 
-COOKIE_QUERY = "SELECT host_key, name, encrypted_value FROM cookies WHERE host_key LIKE ?"
+COOKIE_QUERY = ("SELECT host_key, name, encrypted_value FROM cookies "
+               "WHERE host_key LIKE ? OR host_key IN ('.mi.com', 'mi.com') "
+               "ORDER BY CASE WHEN host_key LIKE '%mimo.mi.com%' THEN 0 ELSE 1 END")
 
 
 def read_rows_direct(db_path):
@@ -221,7 +225,7 @@ def try_extract(browser):
     return None
 
 
-BALANCE_URL = "https://platform.xiaomimimo.com/api/v1/balance"
+BALANCE_URL = "https://mimo.mi.com/api/v1/balance"
 BALANCE_UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0")
 
@@ -307,7 +311,7 @@ def main():
             fail("错误: 读不到浏览器 Cookie 库——需给 SwiftBar（或运行本脚本的程序）开「完全磁盘访问权限」")
         detail = "、".join(stale) if stale else "未提取到完整 Cookie"
         fail(f"错误: 浏览器里的 MiMo Cookie 均无效（{detail}；已尝试 "
-             f"{', '.join(tried)}）。请在浏览器重新登录 platform.xiaomimimo.com，"
+             f"{', '.join(tried)}）。请在浏览器重新登录 mimo.mi.com，"
              f"登录完成后等 5 秒再点「重试」")
 
     browser_name, cookie_str = found

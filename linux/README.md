@@ -140,7 +140,7 @@ python3 ~/dev/token-eye/linux/setup-keys.py
 
 MiMo 的余额查询 API 不支持 Bearer key，需要浏览器登录态。**本机方案：用 Chromium 登录 MiMo**（日常浏览仍用 360；360 安全浏览器加密实现非标准，外部不可解，不要用 360 登录 MiMo）：
 
-1. 在 **Chromium** 打开 `platform.xiaomimimo.com` 并登录
+1. 在 **Chromium** 打开 `mimo.mi.com` 并登录
 2. 运行：
 
 ```bash
@@ -205,17 +205,17 @@ ls -la ~/.local/share/keyrings/   # 看 .keyring 文件与 default 指针的变�
 
 ### MiMo 自动刷新一直报「未找到完整 Cookie」
 
-说明 Chromium 的 Cookies 库里没有平台的 4 个 Cookie（`api-platform_ph` / `api-platform_serviceToken` / `api-platform_slh` / `userId`）。
+说明 Chromium 的 Cookies 库里没有平台的 4 个 Cookie（`mimo-mi-st_ph` / `mimo-mi-st_serviceToken` / `mimo-mi-st_slh` / `userId`）。
 
 判定（关键坑）：**小米账号 SSO 成功 ≠ 平台登录完成**。账号域的 passToken/userId 已落库、余额页看起来也打开了，但 STS 那步没走完时，平台 Cookie 一个都不会落库——此时托盘自动刷新永远抓不到。直接查库：
 
 ```bash
 cp ~/.config/chromium/Default/Cookies /tmp/ck.db
-sqlite3 /tmp/ck.db "SELECT host_key, name FROM cookies WHERE host_key LIKE '%xiaomimimo%' OR name LIKE 'api-platform%';"
+sqlite3 /tmp/ck.db "SELECT host_key, name FROM cookies WHERE host_key LIKE '%mimo.mi.com%' OR name LIKE 'mimo-mi-st_%';"
 ```
 
 - 查得到 4 个 Cookie → 保持 Chromium 开着，点托盘「🔄 立即刷新」
-- 查不到 → 在 Chromium 重新打开余额页 `https://platform.xiaomimimo.com/console/balance?userId=<你的userId>`，让页面完全加载（STS 走完、Cookie 落库），再点「立即刷新」
+- 查不到 → 在 Chromium 重新打开余额页 `https://mimo.mi.com/console/balance?userId=<你的userId>`，让页面完全加载（STS 走完、Cookie 落库），再点「立即刷新」
 
 注意：刷新脚本读的是 Cookies 数据库文件，Cookie 还在浏览器内存里没落库时（刚登录完的几十秒内）也读不到；Chromium 开着约 30 秒后会自动落库。
 

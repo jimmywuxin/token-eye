@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # <bitbar.title>Token Eye</bitbar.title>
-# <bitbar.version>v0.24.5</bitbar.version>
+# <bitbar.version>v0.24.6</bitbar.version>
 # <bitbar.author>wuxin</bitbar.author>
 # <bitbar.desc>LLM Token usage monitor — config-driven, with caching & alerts</bitbar.desc>
 # <bitbar.refreshTime>30</bitbar.refreshTime>
@@ -162,7 +162,7 @@ if [ "${1:-}" = "refresh-mimo-cookie" ]; then
         if [ "${PERM_DENIED:-0}" = 1 ]; then
             echo "🔧 打开「完全磁盘访问权限」设置 | href=x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AllFiles color=$C_WARN"
         fi
-        echo "🌐 打开 MiMo 平台重新登录 | href=https://platform.xiaomimimo.com/console/balance color=$C_WARN"
+        echo "🌐 打开 MiMo 平台重新登录 | href=https://mimo.mi.com/console/balance color=$C_WARN"
         echo "🔄 登录后重试（提取新 Cookie） | bash=$SCRIPT_DIR/token-eye.sh param1=refresh-mimo-cookie terminal=false refresh=true"
         echo "关闭 | refresh=true"
     fi

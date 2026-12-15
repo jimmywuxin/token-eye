@@ -2,8 +2,8 @@
 """
 Token Eye — MiMo Cookie 刷新工具（Linux / gnome-keyring 版）
 
-从 Linux 的 Chromium 系浏览器提取 MiMo platform 的 4 个 Cookie
-（api-platform_ph / api-platform_serviceToken / api-platform_slh / userId），
+从 Linux 的 Chromium 系浏览器提取 MiMo 平台（mimo.mi.com）的 4 个 Cookie
+（mimo-mi-st_ph / mimo-mi-st_serviceToken / mimo-mi-st_slh / userId），
 解密后拼成完整 Cookie 串，写入 gnome-keyring（service=MIMO_PLATFORM_TOKEN，
 与 tray 的 linux_get_key 读取一致），并调 balance API 验证。
 
@@ -13,7 +13,7 @@ Token Eye — MiMo Cookie 刷新工具（Linux / gnome-keyring 版）
   python3 refresh-mimo-cookie.py
 
 前置条件:
-  - Chromium 中已登录 platform.xiaomimimo.com（保持窗口打开）
+  - Chromium 中已登录 mimo.mi.com（保持窗口打开）
   - gnome-keyring 已解锁
 
 与 macOS 原版的差异:
@@ -51,8 +51,10 @@ def fail(msg):
     """
     print(msg)
     sys.exit(1)
-HOST_FILTER = "%xiaomimimo%"
-REQUIRED = ["api-platform_ph", "api-platform_serviceToken", "api-platform_slh", "userId"]
+# 2026-12-16 平台由 platform.xiaomimimo.com 迁到 mimo.mi.com：Cookie 改名 mimo-mi-st_*，
+# userId 挂在 .mi.com 域下（路径变了，只按 xiaomimimo 查会一行都取不到）。
+HOST_FILTER = "%mimo.mi.com%"
+REQUIRED = ["mimo-mi-st_ph", "mimo-mi-st_serviceToken", "mimo-mi-st_slh", "userId"]
 COOKIE_SUFFIXES = ("", "-wal", "-shm", "-journal")
 CACHE_FILE = os.path.expanduser("~/.cache/token-eye/token-eye-cache-mimo.json")
 
@@ -170,7 +172,9 @@ def copy_cookie_db(db_path):
     return tmp
 
 
-COOKIE_QUERY = "SELECT host_key, name, encrypted_value FROM cookies WHERE host_key LIKE ?"
+COOKIE_QUERY = ("SELECT host_key, name, encrypted_value FROM cookies "
+               "WHERE host_key LIKE ? OR host_key IN ('.mi.com', 'mi.com') "
+               "ORDER BY CASE WHEN host_key LIKE '%mimo.mi.com%' THEN 0 ELSE 1 END")
 
 
 def read_rows_direct(db_path):
@@ -287,7 +291,7 @@ def store_keyring(cookie_str):
     return bool(back) and bool(back[0].get_secret())
 
 
-BALANCE_URL = "https://platform.xiaomimimo.com/api/v1/balance"
+BALANCE_URL = "https://mimo.mi.com/api/v1/balance"
 BALANCE_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 
@@ -378,7 +382,7 @@ def main():
     if not found:
         detail = "、".join(stale) if stale else "未提取到完整 Cookie"
         fail(f"错误: 浏览器里的 MiMo Cookie 均无效（{detail}；已按序尝试 "
-             f"{', '.join(tried)}）。请在浏览器重新登录 platform.xiaomimimo.com，"
+             f"{', '.join(tried)}）。请在浏览器重新登录 mimo.mi.com，"
              f"登录完成后等 5 秒再点「重试」")
 
     browser_name, cookie_str = found
